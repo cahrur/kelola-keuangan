@@ -112,7 +112,7 @@ Aplikasi pengelola keuangan pribadi yang modern dan lengkap. Full-stack: React f
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 22.22.0+
 - Go 1.22+
 - PostgreSQL
 
