@@ -1,4 +1,4 @@
-# Build context only needs what the Dockerfile COPYs: package*.json, index.html,
+# Build context only needs what the Dockerfile COPYs: package*.json, .npmrc, index.html,
 # vite.config.js, public/, src/ and the prebuilt backend/server-backend binary.
 # Everything below is either rebuilt in the image, irrelevant to it, or must not
 # be shipped into a build context at all.

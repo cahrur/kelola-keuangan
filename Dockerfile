@@ -11,7 +11,7 @@ ENV VITE_TURNSTILE_SITE_KEY=$TURNSTILE_SITE_KEY
 ENV VITE_API_URL=
 
 # Cache dependencies
-COPY package*.json ./
+COPY package*.json .npmrc ./
 RUN npm ci --include=dev
 
 # Build frontend
