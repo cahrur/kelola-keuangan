@@ -60,6 +60,7 @@ api.interceptors.response.use(
         if (
             error.response?.status === 401 &&
             !originalRequest._retry &&
+            !originalRequest.signal?.aborted &&
             !isAuthUrl
         ) {
             if (isRefreshing) {
@@ -73,6 +74,7 @@ api.interceptors.response.use(
 
             originalRequest._retry = true;
             isRefreshing = true;
+            const tokenAtRefreshStart = getAccessToken();
 
             try {
                 const { data } = await axios.post(
@@ -80,6 +82,9 @@ api.interceptors.response.use(
                     {},
                     { withCredentials: true }
                 );
+                if (getAccessToken() !== tokenAtRefreshStart) {
+                    throw new Error('Sesi sudah berubah.');
+                }
                 // Raw axios response — still snake_case
                 const newToken = data.data.access_token;
                 setAccessToken(newToken);
@@ -88,7 +93,7 @@ api.interceptors.response.use(
                 return api(originalRequest);
             } catch (refreshError) {
                 processQueue(refreshError, null);
-                clearAccessToken();
+                if (getAccessToken() === tokenAtRefreshStart) clearAccessToken();
                 return Promise.reject(refreshError);
             } finally {
                 isRefreshing = false;

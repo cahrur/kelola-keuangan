@@ -1,27 +1,39 @@
 import { create } from 'zustand';
 import api from '../utils/api';
+import useAuthStore from './authStore';
 
-const useAIStore = create((set, get) => ({
+const initialData = () => ({
     sessions: [],
     activeSessionId: null,
     messages: [],
     isLoading: false,
     isSending: false,
     aiConfig: null,
+    insight: null,
+    insightLoading: false,
+});
+
+let accountRequests = new AbortController();
+
+const useAIStore = create((set, get) => ({
+    ...initialData(),
 
     // Sessions — just load the list, no auto-select
     fetchSessions: async () => {
+        const { signal } = accountRequests;
         try {
-            const { data } = await api.get('/ai/sessions');
-            set({ sessions: data.data || [] });
+            const { data } = await api.get('/ai/sessions', { signal });
+            if (!signal.aborted) set({ sessions: data.data || [] });
         } catch {
             // silently fail
         }
     },
 
     createSession: async () => {
+        const { signal } = accountRequests;
         try {
-            const { data } = await api.post('/ai/sessions');
+            const { data } = await api.post('/ai/sessions', undefined, { signal });
+            if (signal.aborted) return null;
             const session = data.data;
             set((s) => ({
                 sessions: [session, ...s.sessions],
@@ -35,8 +47,10 @@ const useAIStore = create((set, get) => ({
     },
 
     deleteSession: async (id) => {
+        const { signal } = accountRequests;
         try {
-            await api.delete(`/ai/sessions/${id}`);
+            await api.delete(`/ai/sessions/${id}`, { signal });
+            if (signal.aborted) return;
             set((s) => {
                 const sessions = s.sessions.filter((sess) => sess.id !== id);
                 const isActive = s.activeSessionId === id;
@@ -53,17 +67,21 @@ const useAIStore = create((set, get) => ({
 
     setActiveSession: async (id) => {
         if (id === get().activeSessionId) return;
+        const { signal } = accountRequests;
         set({ activeSessionId: id, messages: [], isLoading: true });
         try {
-            const { data } = await api.get(`/ai/sessions/${id}/messages`);
-            set({ messages: data.data || [], isLoading: false });
+            const { data } = await api.get(`/ai/sessions/${id}/messages`, { signal });
+            if (!signal.aborted && get().activeSessionId === id) {
+                set({ messages: data.data || [], isLoading: false });
+            }
         } catch {
-            set({ isLoading: false });
+            if (!signal.aborted && get().activeSessionId === id) set({ isLoading: false });
         }
     },
 
     // Chat — backend creates session when session_id is 0
     sendMessage: async (message) => {
+        const { signal } = accountRequests;
         const sessionId = get().activeSessionId || 0;
         set({ isSending: true });
 
@@ -75,7 +93,8 @@ const useAIStore = create((set, get) => ({
             const { data } = await api.post('/ai/chat', {
                 session_id: sessionId,
                 message,
-            });
+            }, { signal });
+            if (signal.aborted) return null;
 
             const result = data.data;
             const assistantMsg = result.message;
@@ -113,6 +132,7 @@ const useAIStore = create((set, get) => ({
 
             return assistantMsg;
         } catch (err) {
+            if (signal.aborted) return null;
             set((s) => ({
                 messages: s.messages.filter((m) => m.id !== tempUserMsg.id),
                 isSending: false,
@@ -124,46 +144,56 @@ const useAIStore = create((set, get) => ({
 
     // AI Config
     fetchAIConfig: async () => {
+        const { signal } = accountRequests;
         try {
-            const { data } = await api.get('/ai/config');
-            set({ aiConfig: data.data });
+            const { data } = await api.get('/ai/config', { signal });
+            if (!signal.aborted) set({ aiConfig: data.data });
         } catch {
             // silently fail
         }
     },
 
     updateAIConfig: async (config) => {
-        const { data } = await api.put('/ai/config', config);
+        const { signal } = accountRequests;
+        const { data } = await api.put('/ai/config', config, { signal });
+        if (signal.aborted) return null;
         set({ aiConfig: data.data });
         return data.data;
     },
 
     // AI Insight (Dashboard)
-    insight: null,
-    insightLoading: false,
-
     fetchInsight: async () => {
+        const { signal } = accountRequests;
         set({ insightLoading: true });
         try {
-            const { data } = await api.get('/ai/insight');
-            set({ insight: data.data, insightLoading: false });
+            const { data } = await api.get('/ai/insight', { signal });
+            if (!signal.aborted) set({ insight: data.data, insightLoading: false });
         } catch {
-            set({ insightLoading: false });
+            if (!signal.aborted) set({ insightLoading: false });
         }
     },
 
     refreshInsight: async () => {
+        const { signal } = accountRequests;
         set({ insightLoading: true });
         try {
-            const { data } = await api.post('/ai/insight/refresh');
-            set({ insight: data.data, insightLoading: false });
+            const { data } = await api.post('/ai/insight/refresh', undefined, { signal });
+            if (!signal.aborted) set({ insight: data.data, insightLoading: false });
         } catch {
-            set({ insightLoading: false });
+            if (!signal.aborted) set({ insightLoading: false });
         }
     },
 
     // Clear — back to welcome screen
     clearChat: () => set({ activeSessionId: null, messages: [] }),
 }));
+
+useAuthStore.subscribe((state, previous) => {
+    if (state.user?.id !== previous.user?.id || state.isAuthenticated !== previous.isAuthenticated) {
+        accountRequests.abort();
+        accountRequests = new AbortController();
+        useAIStore.setState(initialData());
+    }
+});
 
 export default useAIStore;

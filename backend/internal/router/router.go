@@ -129,16 +129,21 @@ func Setup(db *gorm.DB) *gin.Engine {
 			protected.DELETE("/budgets/:id", budgetHandler.Delete)
 
 			// AI
-			protected.GET("/ai/sessions", aiHandler.ListSessions)
-			protected.POST("/ai/sessions", aiHandler.CreateSession)
-			protected.DELETE("/ai/sessions/:id", aiHandler.DeleteSession)
-			protected.GET("/ai/sessions/:id/messages", aiHandler.GetMessages)
-			protected.POST("/ai/chat", aiHandler.Chat)
-			protected.POST("/ai/parse-transaction", aiHandler.ParseTransaction)
-			protected.GET("/ai/config", aiHandler.GetAIConfig)
-			protected.PUT("/ai/config", aiHandler.UpdateAIConfig)
-			protected.GET("/ai/insight", aiHandler.GetInsight)
-			protected.POST("/ai/insight/refresh", aiHandler.RefreshInsight)
+			ai := protected.Group("/ai", func(c *gin.Context) {
+				c.Header("Cache-Control", "private, no-store")
+				c.Writer.Header().Add("Vary", "Authorization")
+				c.Next()
+			})
+			ai.GET("/sessions", aiHandler.ListSessions)
+			ai.POST("/sessions", aiHandler.CreateSession)
+			ai.DELETE("/sessions/:id", aiHandler.DeleteSession)
+			ai.GET("/sessions/:id/messages", aiHandler.GetMessages)
+			ai.POST("/chat", aiHandler.Chat)
+			ai.POST("/parse-transaction", aiHandler.ParseTransaction)
+			ai.GET("/config", aiHandler.GetAIConfig)
+			ai.PUT("/config", aiHandler.UpdateAIConfig)
+			ai.GET("/insight", aiHandler.GetInsight)
+			ai.POST("/insight/refresh", aiHandler.RefreshInsight)
 		}
 	}
 

@@ -82,6 +82,10 @@ export default defineConfig(({ mode }) => {
           globPatterns: ['**/*.{js,css,html,ico,png,webp,svg,woff2}'],
           runtimeCaching: [
             {
+              urlPattern: ({ url }) => url.pathname.startsWith('/api/v1/ai/'),
+              handler: 'NetworkOnly',
+            },
+            {
               urlPattern: /^https:\/\/.*\/api\/.*/i,
               handler: 'NetworkFirst',
               options: {
