@@ -63,3 +63,38 @@ func TestAILookupRejectsUnsupportedRequests(t *testing.T) {
 		t.Fatal("lookup should reject missing account before querying")
 	}
 }
+
+func TestParseAILookupToleratesWrappedRequests(t *testing.T) {
+	for _, content := range []string{
+		`CARI_DATA {"dataset":"transaksi","jenis":"expense"}`,
+		"Baik, saya cari dulu.\nCARI_DATA {\"dataset\":\"transaksi\",\"jenis\":\"expense\"}",
+		"```\nCARI_DATA {\"dataset\":\"transaksi\",\"jenis\":\"expense\"}\n```",
+		"<think>pakai CARI_DATA nanti</think>\nCARI_DATA: {\"dataset\":\"transaksi\",\"jenis\":\"expense\"}",
+	} {
+		lookup, requested, err := parseAILookup(content)
+		if !requested || err != nil || lookup.Dataset != "transaksi" || lookup.Type != "expense" {
+			t.Errorf("lookup not parsed from %q: %+v %v %v", content, lookup, requested, err)
+		}
+	}
+	lookup, _, err := parseAILookup(`CARI_DATA {"dataset":"hutang","jenis":"settled"}`)
+	if err != nil || lookup.Status != "settled" || lookup.Type != "" || lookup.validate() != nil {
+		t.Errorf("debt status in jenis not normalised: %+v %v", lookup, err)
+	}
+	if _, requested, _ := parseAILookup("Total pengeluaran bulan ini Rp 1.000.000."); requested {
+		t.Error("plain answer treated as lookup")
+	}
+}
+
+func TestCleanAIReplyRemovesInternalMarkup(t *testing.T) {
+	got := cleanAIReply("<think>rahasia</think>Halo\nCARI_DATA {\"dataset\":\"kantong\"}\n```\n```\n\n\n\nSelesai")
+	if got != "Halo\n\nSelesai" {
+		t.Errorf("unexpected cleaned reply: %q", got)
+	}
+}
+
+func TestFormatRupiahInText(t *testing.T) {
+	got := formatRupiahInText("Saldo Rp 1500000 | Selisih Rp -25000 | Rp 500")
+	if got != "Saldo Rp 1.500.000 | Selisih -Rp 25.000 | Rp 500" {
+		t.Errorf("unexpected format: %q", got)
+	}
+}
