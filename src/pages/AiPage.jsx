@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Sparkles, Send, Plus, Menu, X, Trash2, MessageSquare, User } from 'lucide-react';
 import useAIStore from '../stores/aiStore';
+import { renderChatMarkdown } from '../utils/chatMarkdown';
 import './AiPage.css';
 
 const SUGGESTIONS = [
@@ -80,31 +81,6 @@ export default function AiPage() {
         await deleteSession(id);
     };
 
-    const formatContent = (content) => {
-        // Simple markdown-like rendering
-        return content
-            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-            .replace(/\n- /g, '\n• ')
-            .replace(/\n(\d+)\. /g, '\n$1. ')
-            .replace(/`(.*?)`/g, '<code>$1</code>')
-            .split('\n')
-            .map((line, i) => {
-                if (line.startsWith('• ') || line.match(/^\d+\. /)) {
-                    return `<li key="${i}">${line.replace(/^[•\d.]+\s*/, '')}</li>`;
-                }
-                return line;
-            })
-            .join('\n')
-            .replace(/((?:<li.*?<\/li>\n?)+)/g, '<ul>$1</ul>')
-            .split('\n')
-            .filter(Boolean)
-            .map((line) => {
-                if (line.startsWith('<ul>') || line.startsWith('<li>')) return line;
-                return `<p>${line}</p>`;
-            })
-            .join('');
-    };
-
     const hasMessages = messages.length > 0;
 
     return (
@@ -165,7 +141,7 @@ export default function AiPage() {
                                 <div>
                                     <div
                                         className="ai-bubble__content"
-                                        dangerouslySetInnerHTML={{ __html: formatContent(msg.content) }}
+                                        dangerouslySetInnerHTML={{ __html: renderChatMarkdown(msg.content) }}
                                     />
                                 </div>
                             </div>
