@@ -7,6 +7,7 @@ import useCategoryStore from '../stores/categoryStore';
 import useSettingsStore from '../stores/settingsStore';
 import useAIStore from '../stores/aiStore';
 import { formatCurrency, formatShortDate } from '../utils/formatters';
+import { netBalance, lastDaysTotals } from '../utils/finance';
 import Card from '../components/ui/Card';
 import PageHeader from '../components/layout/PageHeader';
 import logoImg from '../assets/logo.webp';
@@ -28,30 +29,24 @@ export default function DashboardPage() {
 
     const income = getTotalByType('income', month, year);
     const expense = getTotalByType('expense', month, year);
-    const balance = transactions.reduce((sum, t) => {
-        return sum + (t.type === 'income' ? t.amount : -t.amount);
-    }, 0);
+    const balance = useMemo(() => netBalance(transactions), [transactions]);
 
     // Fetch AI insight on mount
     useEffect(() => {
         fetchInsight();
     }, []);
 
-    const chartData = useMemo(() => {
-        const days = [];
-        for (let i = CHART_DAYS - 1; i >= 0; i--) {
-            const d = new Date();
-            d.setDate(d.getDate() - i);
-            const dateStr = d.toISOString().slice(0, 10);
-            const dayTxns = transactions.filter((t) => t.date?.slice(0, 10) === dateStr);
-            days.push({
-                name: d.toLocaleDateString('id-ID', { weekday: 'short' }),
-                Pemasukan: dayTxns.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0),
-                Pengeluaran: dayTxns.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0),
-            });
-        }
-        return days;
-    }, [transactions]);
+    // Local calendar days: the old toISOString() version shifted the chart by
+    // one day between 00:00 and 07:00 WIB.
+    const chartData = useMemo(
+        () =>
+            lastDaysTotals(transactions, CHART_DAYS).map((row) => ({
+                name: row.date.toLocaleDateString('id-ID', { weekday: 'short' }),
+                Pemasukan: row.income,
+                Pengeluaran: row.expense,
+            })),
+        [transactions]
+    );
 
     const recentTransactions = useMemo(() => {
         return transactions.slice(0, MAX_RECENT_TRANSACTIONS);

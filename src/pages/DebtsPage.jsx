@@ -11,6 +11,7 @@ import EmptyState from '../components/ui/EmptyState';
 import CurrencyInput from '../components/ui/CurrencyInput';
 import PageHeader from '../components/layout/PageHeader';
 import './DebtsPage.css';
+import { toLocalISODate } from '../utils/finance';
 
 export default function DebtsPage() {
     const { debts, addDebt, updateDebt, deleteDebt, markAsPaid, getTotalOwed, getTotalLent, getRemaining, getPaid } = useDebtStore();
@@ -27,12 +28,12 @@ export default function DebtsPage() {
     const [formPerson, setFormPerson] = useState('');
     const [formAmount, setFormAmount] = useState('');
     const [formDesc, setFormDesc] = useState('');
-    const [formDate, setFormDate] = useState(new Date().toISOString().slice(0, 10));
+    const [formDate, setFormDate] = useState(toLocalISODate());
     const [formDueDate, setFormDueDate] = useState('');
 
     // Payment form
     const [paymentAmount, setPaymentAmount] = useState('');
-    const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0, 10));
+    const [paymentDate, setPaymentDate] = useState(toLocalISODate());
 
     const totalOwed = getTotalOwed();
     const totalLent = getTotalLent();
@@ -49,7 +50,7 @@ export default function DebtsPage() {
         setFormPerson('');
         setFormAmount('');
         setFormDesc('');
-        setFormDate(new Date().toISOString().slice(0, 10));
+        setFormDate(toLocalISODate());
         setFormDueDate('');
     };
 
@@ -94,7 +95,7 @@ export default function DebtsPage() {
     const openPayment = (debt) => {
         setSelectedDebt(debt);
         setPaymentAmount('');
-        setPaymentDate(new Date().toISOString().slice(0, 10));
+        setPaymentDate(toLocalISODate());
         setShowPayment(true);
     };
 

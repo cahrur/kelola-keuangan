@@ -3,6 +3,7 @@ package handler
 import (
 	"net/http"
 	"strconv"
+	"time"
 
 	"catat-keuangan-backend/internal/model"
 	"catat-keuangan-backend/internal/util"
@@ -52,6 +53,10 @@ func (h *TransactionHandler) Create(c *gin.Context) {
 	var req model.CreateTransactionRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		util.ValidationError(c, "Validation failed", err.Error())
+		return
+	}
+	if !isISODate(req.Date) {
+		util.ValidationError(c, "Validation failed", "date harus format YYYY-MM-DD")
 		return
 	}
 
@@ -107,6 +112,13 @@ func (h *TransactionHandler) Update(c *gin.Context) {
 	var req model.UpdateTransactionRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		util.ValidationError(c, "Validation failed", err.Error())
+		return
+	}
+	// A date sent back unchanged is always accepted: older app versions resend
+	// the stored date on every edit, and an old record with a malformed date
+	// must stay editable.
+	if req.Date != "" && req.Date != txn.Date && !isISODate(req.Date) {
+		util.ValidationError(c, "Validation failed", "date harus format YYYY-MM-DD")
 		return
 	}
 
@@ -216,4 +228,15 @@ func (h *TransactionHandler) Delete(c *gin.Context) {
 	}
 
 	util.Success(c, http.StatusOK, "Transaction deleted", nil)
+}
+
+// isISODate reports whether s is a real calendar date written as YYYY-MM-DD.
+// Reports and monthly totals group transactions by that exact text, so any
+// other spelling would make a transaction drop out of its month.
+func isISODate(s string) bool {
+	if len(s) != 10 {
+		return false
+	}
+	_, err := time.Parse(time.DateOnly, s)
+	return err == nil
 }

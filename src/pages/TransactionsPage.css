@@ -125,3 +125,10 @@
 .voice-input__error {
     color: var(--color-danger);
 }
+
+.txn-list__count {
+    text-align: center;
+    font-size: var(--font-xs, 12px);
+    color: var(--text-muted);
+    margin: 8px 0 16px;
+}

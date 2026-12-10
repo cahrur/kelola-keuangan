@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback, useDeferredValue, useEffect, useRef, memo } from 'react';
 import { Plus, Search, Filter, Pencil, Trash2, X } from 'lucide-react';
 import useTransactionStore from '../stores/transactionStore';
 import useCategoryStore from '../stores/categoryStore';
@@ -15,12 +15,22 @@ import PageHeader from '../components/layout/PageHeader';
 import VoiceInputButton from '../components/ui/VoiceInputButton';
 import { isVoiceInputSupported } from '../utils/platform';
 import './TransactionsPage.css';
+import { toLocalISODate } from '../utils/finance';
+
+// Rendering a year of transactions at once (thousands of cards, each with its
+// own entry animation) is what made this page slow. The list now renders in
+// pages of PAGE_SIZE and loads the next page as the user scrolls.
+//
+// Only the drawing is paged. The store still holds every transaction, search
+// and filters run over all of them, and every total elsewhere in the app is
+// computed from the full list.
+const PAGE_SIZE = 50;
 
 export default function TransactionsPage() {
     const { transactions, addTransaction, updateTransaction, deleteTransaction, getFilteredTransactions, parseFromText } =
         useTransactionStore();
-    const { categories, getCategoryById } = useCategoryStore();
-    const { wallets, getWalletById } = useWalletStore();
+    const { categories } = useCategoryStore();
+    const { wallets } = useWalletStore();
     const { currency } = useSettingsStore();
 
     const [showForm, setShowForm] = useState(false);
@@ -40,23 +50,23 @@ export default function TransactionsPage() {
     const [formDesc, setFormDesc] = useState('');
     const [formCategory, setFormCategory] = useState('');
     const [formWallet, setFormWallet] = useState('');
-    const [formDate, setFormDate] = useState(new Date().toISOString().slice(0, 10));
+    const [formDate, setFormDate] = useState(toLocalISODate());
 
-    const filteredTransactions = useMemo(() => {
-        const categoryId = filterCategory ? Number(filterCategory) : undefined;
-        let results = getFilteredTransactions({
-            type: filterType || undefined,
-            categoryId,
-            search: search || undefined,
-        });
-        if (filterDateFrom) {
-            results = results.filter((t) => t.date >= filterDateFrom);
-        }
-        if (filterDateTo) {
-            results = results.filter((t) => t.date <= filterDateTo);
-        }
-        return results;
-    }, [transactions, filterType, filterCategory, search, filterDateFrom, filterDateTo, getFilteredTransactions]);
+    // Filtering runs at low priority, so typing in the search box stays smooth.
+    const deferredSearch = useDeferredValue(search);
+
+    const filteredTransactions = useMemo(
+        () =>
+            getFilteredTransactions({
+                type: filterType || undefined,
+                categoryId: filterCategory ? Number(filterCategory) : undefined,
+                search: deferredSearch || undefined,
+                startDate: filterDateFrom || undefined,
+                endDate: filterDateTo || undefined,
+            }),
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- getFilteredTransactions reads the store; `transactions` is the change signal
+        [transactions, filterType, filterCategory, deferredSearch, filterDateFrom, filterDateTo, getFilteredTransactions]
+    );
 
     const resetForm = () => {
         setFormType('expense');
@@ -64,7 +74,7 @@ export default function TransactionsPage() {
         setFormDesc('');
         setFormCategory('');
         setFormWallet('');
-        setFormDate(new Date().toISOString().slice(0, 10));
+        setFormDate(toLocalISODate());
         setEditingTxn(null);
     };
 
@@ -99,7 +109,9 @@ export default function TransactionsPage() {
         }
     };
 
-    const openEditForm = (txn) => {
+    // Stable callback (setters only), so the memoised list does not re-render
+    // while the user types in the form.
+    const openEditForm = useCallback((txn) => {
         setEditingTxn(txn);
         setFormType(txn.type);
         setFormAmount(txn.amount.toString());
@@ -108,7 +120,7 @@ export default function TransactionsPage() {
         setFormWallet(txn.walletId || '');
         setFormDate(txn.date);
         setShowForm(true);
-    };
+    }, []);
 
     const handleSubmit = (e) => {
         e.preventDefault();
@@ -275,36 +287,17 @@ export default function TransactionsPage() {
                         )}
                     />
                 ) : (
-                    filteredTransactions.map((txn) => {
-                        const category = getCategoryById(txn.categoryId);
-                        return (
-                            <Card key={txn.id} className="txn-item">
-                                <div
-                                    className="txn-item__icon"
-                                    style={{ background: category?.color + '20', color: category?.color }}
-                                >
-                                    {category?.name?.charAt(0) || '?'}
-                                </div>
-                                <div className="txn-item__info">
-                                    <span className="txn-item__desc">{txn.description}</span>
-                                    <span className="txn-item__cat">
-                                        {category?.name || '-'} · {getWalletById(txn.walletId)?.name || '-'} · {formatShortDate(txn.date)}
-                                    </span>
-                                </div>
-                                <span className={`txn-item__amount ${txn.type === 'income' ? 'text-income' : 'text-expense'}`}>
-                                    {txn.type === 'income' ? '+' : '-'}{formatCurrency(txn.amount, currency)}
-                                </span>
-                                <div className="txn-item__actions">
-                                    <button className="txn-action-btn" onClick={() => openEditForm(txn)}>
-                                        <Pencil size={14} />
-                                    </button>
-                                    <button className="txn-action-btn txn-action-btn--danger" onClick={() => setDeletingTxn(txn)}>
-                                        <Trash2 size={14} />
-                                    </button>
-                                </div>
-                            </Card>
-                        );
-                    })
+                    <TransactionList
+                        // A new key on filter change resets paging to the first page;
+                        // editing or deleting a row keeps the user where they were.
+                        key={[filterType, filterCategory, deferredSearch, filterDateFrom, filterDateTo].join('|')}
+                        transactions={filteredTransactions}
+                        categories={categories}
+                        wallets={wallets}
+                        currency={currency}
+                        onEdit={openEditForm}
+                        onDelete={setDeletingTxn}
+                    />
                 )}
             </div>
 
@@ -397,3 +390,87 @@ export default function TransactionsPage() {
         </div>
     );
 }
+
+const TransactionList = memo(function TransactionList({ transactions, categories, wallets, currency, onEdit, onDelete }) {
+    const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+    const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+    const walletById = useMemo(() => new Map(wallets.map((w) => [w.id, w])), [wallets]);
+
+    const visible = transactions.slice(0, visibleCount);
+    const remaining = transactions.length - visible.length;
+
+    // Infinite scroll: load the next page shortly before the end comes into view.
+    const sentinelRef = useRef(null);
+    useEffect(() => {
+        const el = sentinelRef.current;
+        if (!el || remaining <= 0 || typeof IntersectionObserver === 'undefined') return undefined;
+        const observer = new IntersectionObserver(
+            (entries) => {
+                if (entries.some((e) => e.isIntersecting)) {
+                    setVisibleCount((n) => Math.min(n + PAGE_SIZE, transactions.length));
+                }
+            },
+            { rootMargin: '400px 0px' }
+        );
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [remaining, transactions.length]);
+
+    return (
+        <>
+            {visible.map((txn) => (
+                <TransactionRow
+                    key={txn.id}
+                    txn={txn}
+                    category={categoryById.get(txn.categoryId)}
+                    walletName={walletById.get(txn.walletId)?.name}
+                    currency={currency}
+                    onEdit={onEdit}
+                    onDelete={onDelete}
+                />
+            ))}
+            {remaining > 0 && (
+                <div ref={sentinelRef} className="txn-list__more">
+                    {/* Fallback when scrolling does not trigger loading. */}
+                    <Button variant="ghost" fullWidth onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}>
+                        Tampilkan {Math.min(PAGE_SIZE, remaining)} lagi ({remaining} tersisa)
+                    </Button>
+                </div>
+            )}
+            <p className="txn-list__count" data-testid="txn-count">
+                Menampilkan {visible.length} dari {transactions.length} transaksi
+            </p>
+        </>
+    );
+});
+
+const TransactionRow = memo(function TransactionRow({ txn, category, walletName, currency, onEdit, onDelete }) {
+    return (
+        <Card className="txn-item">
+            <div
+                className="txn-item__icon"
+                style={{ background: category?.color + '20', color: category?.color }}
+            >
+                {category?.name?.charAt(0) || '?'}
+            </div>
+            <div className="txn-item__info">
+                <span className="txn-item__desc">{txn.description}</span>
+                <span className="txn-item__cat">
+                    {category?.name || '-'} · {walletName || '-'} · {formatShortDate(txn.date)}
+                </span>
+            </div>
+            <span className={`txn-item__amount ${txn.type === 'income' ? 'text-income' : 'text-expense'}`}>
+                {txn.type === 'income' ? '+' : '-'}{formatCurrency(txn.amount, currency)}
+            </span>
+            <div className="txn-item__actions">
+                <button className="txn-action-btn" onClick={() => onEdit(txn)}>
+                    <Pencil size={14} />
+                </button>
+                <button className="txn-action-btn txn-action-btn--danger" onClick={() => onDelete(txn)}>
+                    <Trash2 size={14} />
+                </button>
+            </div>
+        </Card>
+    );
+});

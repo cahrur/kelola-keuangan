@@ -36,8 +36,8 @@ func Setup(db *gorm.DB) *gin.Engine {
 	}))
 
 	// Rate limiting per security-standards Rule 1
-	generalLimiter := middleware.NewRateLimiter(100, 15*time.Minute)
-	authLimiter := middleware.NewRateLimiter(10, 15*time.Minute)
+	generalLimiter := middleware.NewRateLimiter(config.AppConfig.RateLimitMax, time.Duration(config.AppConfig.RateLimitWindowMinutes)*time.Minute)
+	authLimiter := middleware.NewRateLimiter(config.AppConfig.AuthRateLimitMax, time.Duration(config.AppConfig.RateLimitWindowMinutes)*time.Minute)
 
 	// Apply general rate limit to all API routes
 	r.Use(generalLimiter.Middleware())
@@ -65,6 +65,7 @@ func Setup(db *gorm.DB) *gin.Engine {
 
 	// API v1 routes
 	v1 := r.Group("/api/v1")
+	v1.Use(middleware.Gzip())
 	{
 		// Auth (no auth required, stricter rate limit)
 		auth := v1.Group("/auth")

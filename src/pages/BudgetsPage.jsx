@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Plus, AlertTriangle, CheckCircle, RefreshCw, CalendarDays } from 'lucide-react';
 import useTransactionStore from '../stores/transactionStore';
+import { spentByCategory } from '../utils/finance';
 import useBudgetStore from '../stores/budgetStore';
 import useCategoryStore from '../stores/categoryStore';
 import useSettingsStore from '../stores/settingsStore';
@@ -36,19 +37,14 @@ export default function BudgetsPage() {
         fetchBudgetsByMonth(selectedMonth, selectedYear);
     }, [selectedMonth, selectedYear]);
 
-    const getSpentForCategory = (categoryId) => {
-        return transactions
-            .filter((t) => {
-                const d = new Date(t.date);
-                return (
-                    t.type === 'expense' &&
-                    t.categoryId === categoryId &&
-                    d.getMonth() === selectedMonth &&
-                    d.getFullYear() === selectedYear
-                );
-            })
-            .reduce((sum, t) => sum + t.amount, 0);
-    };
+    // Spending per category for the selected month, computed once per change
+    // instead of re-scanning every transaction for each budget on each render.
+    const spentMap = useMemo(
+        () => spentByCategory(transactions, selectedMonth, selectedYear),
+        [transactions, selectedMonth, selectedYear]
+    );
+
+    const getSpentForCategory = (categoryId) => spentMap.get(categoryId) || 0;
 
     const handleSubmit = (e) => {
         e.preventDefault();

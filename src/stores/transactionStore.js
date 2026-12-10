@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import api from '../utils/api';
 import useWalletStore from './walletStore';
+import { filterTransactions, totalByType, monthlyData, categoryBreakdown } from '../utils/finance';
 
 const useTransactionStore = create((set, get) => ({
     transactions: [],
@@ -54,74 +55,14 @@ const useTransactionStore = create((set, get) => ({
         useWalletStore.getState().fetchWallets();
     },
 
-    getFilteredTransactions: ({ type, categoryId, startDate, endDate, search }) => {
-        let filtered = get().transactions;
-        if (type) filtered = filtered.filter((t) => t.type === type);
-        if (categoryId !== undefined && categoryId !== null && categoryId !== '') {
-            const targetCategoryId = Number(categoryId);
-            filtered = filtered.filter((t) => Number(t.categoryId) === targetCategoryId);
-        }
-        if (startDate) filtered = filtered.filter((t) => t.date >= startDate);
-        if (endDate) filtered = filtered.filter((t) => t.date <= endDate);
-        if (search) {
-            const q = search.toLowerCase();
-            filtered = filtered.filter(
-                (t) =>
-                    t.description.toLowerCase().includes(q) ||
-                    t.amount.toString().includes(q)
-            );
-        }
-        return filtered.sort((a, b) => b.date.localeCompare(a.date));
-    },
+    // Calculations live in utils/finance.js, where they are tested.
+    getFilteredTransactions: (filters) => filterTransactions(get().transactions, filters),
 
-    getTotalByType: (type, month, year) => {
-        return get()
-            .transactions.filter((t) => {
-                const d = new Date(t.date);
-                const matchType = t.type === type;
-                const matchMonth = month !== undefined ? d.getMonth() === month : true;
-                const matchYear = year !== undefined ? d.getFullYear() === year : true;
-                return matchType && matchMonth && matchYear;
-            })
-            .reduce((sum, t) => sum + t.amount, 0);
-    },
+    getTotalByType: (type, month, year) => totalByType(get().transactions, type, month, year),
 
-    getMonthlyData: (year) => {
-        const data = [];
-        for (let month = 0; month < 12; month++) {
-            const monthTxns = get().transactions.filter((t) => {
-                const d = new Date(t.date);
-                return d.getFullYear() === year && d.getMonth() === month;
-            });
-            const income = monthTxns
-                .filter((t) => t.type === 'income')
-                .reduce((s, t) => s + t.amount, 0);
-            const expense = monthTxns
-                .filter((t) => t.type === 'expense')
-                .reduce((s, t) => s + t.amount, 0);
-            data.push({ month, income, expense, balance: income - expense });
-        }
-        return data;
-    },
+    getMonthlyData: (year) => monthlyData(get().transactions, year),
 
-    getCategoryBreakdown: (type, month, year) => {
-        const txns = get().transactions.filter((t) => {
-            const d = new Date(t.date);
-            const matchType = t.type === type;
-            const matchMonth = month !== undefined ? d.getMonth() === month : true;
-            const matchYear = year !== undefined ? d.getFullYear() === year : true;
-            return matchType && matchMonth && matchYear;
-        });
-        const breakdown = {};
-        txns.forEach((t) => {
-            const key = t.categoryId;
-            if (!breakdown[key]) breakdown[key] = 0;
-            breakdown[key] += t.amount;
-        });
-        return Object.entries(breakdown)
-            .map(([categoryId, amount]) => ({ categoryId: Number(categoryId), amount }))
-            .sort((a, b) => b.amount - a.amount);
-    },
+    getCategoryBreakdown: (type, month, year) => categoryBreakdown(get().transactions, type, month, year),
 }));
 
 export default useTransactionStore;

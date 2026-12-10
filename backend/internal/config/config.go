@@ -29,11 +29,17 @@ type Config struct {
 	AIAPIKey           string
 	AIModel            string
 	EncryptionKey      string
-	SMTPHost           string
-	SMTPPort           string
-	SMTPUser           string
-	SMTPPass           string
-	SMTPFrom           string
+
+	// General API rate limit per client IP: RateLimitMax requests per RateLimitWindowMinutes.
+	RateLimitMax           int
+	RateLimitWindowMinutes int
+	// Stricter limit for /auth endpoints (login, register, refresh, ...), same window.
+	AuthRateLimitMax int
+	SMTPHost         string
+	SMTPPort         string
+	SMTPUser         string
+	SMTPPass         string
+	SMTPFrom         string
 }
 
 // capacitorOrigin is the origin the Android build serves the web app from.
@@ -75,11 +81,15 @@ func Load() *Config {
 		AIAPIKey:           getEnv("AI_API_KEY", ""),
 		AIModel:            getEnv("AI_MODEL", "gpt-4o-mini"),
 		EncryptionKey:      getEnv("ENCRYPTION_KEY", ""),
-		SMTPHost:           getEnv("SMTP_HOST", ""),
-		SMTPPort:           getEnv("SMTP_PORT", "587"),
-		SMTPUser:           getEnv("SMTP_USER", ""),
-		SMTPPass:           getEnv("SMTP_PASS", ""),
-		SMTPFrom:           getEnv("SMTP_FROM", ""),
+
+		RateLimitMax:           getEnvInt("RATE_LIMIT_MAX", 100),
+		RateLimitWindowMinutes: getEnvInt("RATE_LIMIT_WINDOW_MINUTES", 15),
+		AuthRateLimitMax:       getEnvInt("AUTH_RATE_LIMIT_MAX", 10),
+		SMTPHost:               getEnv("SMTP_HOST", ""),
+		SMTPPort:               getEnv("SMTP_PORT", "587"),
+		SMTPUser:               getEnv("SMTP_USER", ""),
+		SMTPPass:               getEnv("SMTP_PASS", ""),
+		SMTPFrom:               getEnv("SMTP_FROM", ""),
 	}
 
 	return AppConfig
@@ -117,6 +127,13 @@ func quoteDSNValue(value string) string {
 func getEnv(key, fallback string) string {
 	if val := os.Getenv(key); val != "" {
 		return val
+	}
+	return fallback
+}
+
+func getEnvInt(key string, fallback int) int {
+	if n, err := strconv.Atoi(os.Getenv(key)); err == nil && n > 0 {
+		return n
 	}
 	return fallback
 }
