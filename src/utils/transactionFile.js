@@ -1,3 +1,4 @@
+import { toLocalISODate } from './finance';
 /**
  * Membaca dan menulis berkas transaksi (CSV dan Excel).
  *
@@ -180,7 +181,7 @@ export function buildTemplateRows(categories, wallets) {
     const expense = categories.find((c) => c.type === 'expense');
     const income = categories.find((c) => c.type === 'income');
     const wallet = wallets[0];
-    const today = new Date().toISOString().slice(0, 10);
+    const today = toLocalISODate();
 
     return [
         {

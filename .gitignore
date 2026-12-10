@@ -50,3 +50,7 @@ tmp/
 
 roadmap.md
 backend/server.exe
+e2e/.bin/
+e2e/.state.json
+test-results/
+playwright-report/

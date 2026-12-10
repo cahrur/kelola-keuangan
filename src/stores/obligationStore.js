@@ -9,8 +9,16 @@ const useObligationStore = create((set, get) => ({
 
     fetchObligations: async () => {
         try {
-            const { data } = await api.get('/obligations');
+            // One request for everything. Before, every obligation needed its own
+            // checklist request, which added up quickly and counted toward the
+            // server's rate limit.
+            const { data } = await api.get('/obligations', { params: { include: 'checklist' } });
             const obligations = data.data || [];
+            if (obligations.every((o) => Array.isArray(o.checklist))) {
+                set({ obligations, loaded: true });
+                return;
+            }
+            // Older server without ?include=checklist: fall back to one request each.
             const withChecklist = await Promise.all(
                 obligations.map(async (o) => {
                     try {

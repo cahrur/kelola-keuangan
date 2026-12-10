@@ -14,6 +14,7 @@ import EmptyState from '../components/ui/EmptyState';
 import CurrencyInput from '../components/ui/CurrencyInput';
 import PageHeader from '../components/layout/PageHeader';
 import './ObligationsPage.css';
+import { toLocalISODate } from '../utils/finance';
 
 export default function ObligationsPage() {
     const { obligations, addObligation, updateObligation, deleteObligation, togglePeriod, isPeriodPaid, getPeriodsForObligation, getTotalMonthlyAmount } = useObligationStore();
@@ -32,7 +33,7 @@ export default function ObligationsPage() {
     const [formName, setFormName] = useState('');
     const [formDesc, setFormDesc] = useState('');
     const [formType, setFormType] = useState('monthly');
-    const [formStart, setFormStart] = useState(new Date().toISOString().slice(0, 10));
+    const [formStart, setFormStart] = useState(toLocalISODate());
     const [formEnd, setFormEnd] = useState('');
     const [formAmount, setFormAmount] = useState('');
     const [formAutoRecord, setFormAutoRecord] = useState(true);
@@ -51,7 +52,7 @@ export default function ObligationsPage() {
         setFormName('');
         setFormDesc('');
         setFormType('monthly');
-        setFormStart(new Date().toISOString().slice(0, 10));
+        setFormStart(toLocalISODate());
         setFormEnd('');
         setFormAmount('');
         setFormAutoRecord(true);
@@ -111,7 +112,7 @@ export default function ObligationsPage() {
                 description: `${obligation.name} — ${periodKey}`,
                 categoryId: obligation.categoryId || '',
                 walletId: obligation.walletId || null,
-                date: new Date().toISOString().slice(0, 10),
+                date: toLocalISODate(),
             });
         }
     };

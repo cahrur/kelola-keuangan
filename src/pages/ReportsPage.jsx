@@ -8,6 +8,7 @@ import useDebtStore from '../stores/debtStore';
 import useWalletStore from '../stores/walletStore';
 import useObligationStore from '../stores/obligationStore';
 import { formatCurrency } from '../utils/formatters';
+import { dailyTrend } from '../utils/finance';
 import { MONTHS, CHART_COLORS } from '../utils/constants';
 import Card from '../components/ui/Card';
 import EmptyState from '../components/ui/EmptyState';
@@ -85,21 +86,8 @@ export default function ReportsPage() {
     const hasTransactions = transactions.length > 0;
 
     // Helper: compute daily trend data for a type+category in a specific month/year
-    const getDailyTrend = (type, categoryId) => {
-        if (!categoryId) return [];
-        const daysInMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate();
-        const daily = [];
-        for (let d = 1; d <= daysInMonth; d++) {
-            const dateStr = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-            const total = transactions
-                .filter((t) => {
-                    return t.type === type && t.categoryId === parseInt(categoryId) && t.date === dateStr;
-                })
-                .reduce((s, t) => s + t.amount, 0);
-            daily.push({ day: d, amount: total });
-        }
-        return daily;
-    };
+    const getDailyTrend = (type, categoryId) =>
+        dailyTrend(transactions, type, categoryId, selectedMonth, selectedYear);
 
     // Trend data
     const incomeTrendData = useMemo(() => getDailyTrend('income', trendIncomeCategory), [transactions, selectedMonth, selectedYear, trendIncomeCategory]);

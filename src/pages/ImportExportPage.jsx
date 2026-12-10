@@ -12,6 +12,7 @@ import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
 import PageHeader from '../components/layout/PageHeader';
 import './ImportExportPage.css';
+import { toLocalISODate } from '../utils/finance';
 
 // CSV saja. Berkasnya dibuka apa adanya oleh Excel, Google Sheets, LibreOffice,
 // dan Numbers, jadi "dukungan Excel" tetap ada tanpa memerlukan penulis .xlsx
@@ -34,7 +35,7 @@ const MONTHS = [
 ];
 
 function todayStamp() {
-    return new Date().toISOString().slice(0, 10);
+    return toLocalISODate();
 }
 
 export default function ImportExportPage() {

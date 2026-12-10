@@ -23,6 +23,27 @@ func (h *ObligationHandler) List(c *gin.Context) {
 	userID, _ := c.Get("userID")
 	var obligations []model.Obligation
 	h.DB.Where("user_id = ?", userID).Order("created_at DESC").Find(&obligations)
+
+	// One query for every checklist instead of one HTTP request per obligation.
+	if c.Query("include") == "checklist" && len(obligations) > 0 {
+		ids := make([]uint, len(obligations))
+		for i, o := range obligations {
+			ids[i] = o.ID
+			obligations[i].Checklist = []model.ObligationChecklist{}
+		}
+		var checklists []model.ObligationChecklist
+		h.DB.Where("obligation_id IN ?", ids).Order("period ASC").Find(&checklists)
+		index := make(map[uint]int, len(obligations))
+		for i, o := range obligations {
+			index[o.ID] = i
+		}
+		for _, cl := range checklists {
+			if i, ok := index[cl.ObligationID]; ok {
+				obligations[i].Checklist = append(obligations[i].Checklist, cl)
+			}
+		}
+	}
+
 	util.Success(c, http.StatusOK, "Obligations retrieved", obligations)
 }
 

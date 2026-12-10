@@ -16,6 +16,11 @@ type Obligation struct {
 	WalletID    *uint     `json:"wallet_id" gorm:"index"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
+
+	// Filled only when the list is requested with ?include=checklist; null
+	// otherwise. No omitempty: an empty list must still reach the client, so it
+	// can tell "no payments yet" from "server did not include checklists".
+	Checklist []ObligationChecklist `json:"checklist" gorm:"-"`
 }
 
 type ObligationChecklist struct {
