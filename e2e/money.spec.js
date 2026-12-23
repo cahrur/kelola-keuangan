@@ -121,8 +121,10 @@ async function loadAll(page, total) {
     const count = page.getByTestId('txn-count');
     for (let guard = 0; guard < 200; guard++) {
         if ((await count.innerText()) === `Menampilkan ${total} dari ${total} transaksi`) return;
+        // Infinite scroll may load the rest (and remove the button) between
+        // finding the button and clicking it, so a missed click is not an error.
         const more = page.locator('.txn-list__more button');
-        if (await more.count()) await more.click();
+        if (await more.count()) await more.click({ timeout: 2_000 }).catch(() => {});
     }
     throw new Error('list never finished loading');
 }
